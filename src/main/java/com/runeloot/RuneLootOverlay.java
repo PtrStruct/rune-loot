@@ -45,6 +45,7 @@ class RuneLootOverlay extends Overlay
 	private final DrawManager drawManager;
 	private final ConcurrentLinkedDeque<RuneLootNotification> queue = new ConcurrentLinkedDeque<>();
 	private final BufferedImage holderImage;
+	private final RuneLootNotification preview = new RuneLootNotification("Layout preview", 100_000, null, true);
 
 	private RuneLootNotification current;
 	private AnimPhase phase;
@@ -57,6 +58,8 @@ class RuneLootOverlay extends Overlay
 		this.drawManager = drawManager;
 		setPosition(OverlayPosition.TOP_CENTER);
 		setLayer(OverlayLayer.ALWAYS_ON_TOP);
+		setResizable(true);
+		setMinimumSize(64);
 		holderImage = loadHolder();
 	}
 
@@ -102,7 +105,7 @@ class RuneLootOverlay extends Overlay
 		if (current == null)
 		{
 			current = queue.poll();
-			if (current == null) return null;
+			if (current == null) return renderIdle(graphics);
 			startPhase(AnimPhase.ENTER_V);
 		}
 
@@ -117,13 +120,18 @@ class RuneLootOverlay extends Overlay
 				if (elapsed >= ANIM_MS)
 				{
 					current = queue.poll();
-					if (current == null) return null;
+					if (current == null) return renderIdle(graphics);
 					startPhase(AnimPhase.ENTER_V);
 				}
 				break;
 		}
 
-		return renderNotification(graphics, current);
+		return renderNotification(graphics, current, phase);
+	}
+
+	private Dimension renderIdle(Graphics2D graphics)
+	{
+		return config.previewLayout() ? renderNotification(graphics, preview, AnimPhase.SHOWING) : null;
 	}
 
 	private void startPhase(AnimPhase next)
@@ -159,7 +167,20 @@ class RuneLootOverlay extends Overlay
 		}, "rune-loot-screenshot").start();
 	}
 
-	private Dimension renderNotification(Graphics2D graphics, RuneLootNotification n)
+	private Dimension renderNotification(Graphics2D graphics, RuneLootNotification n, AnimPhase renderPhase)
+	{
+		Graphics2D copy = (Graphics2D) graphics.create();
+		try
+		{
+			return drawNotification(copy, n, renderPhase);
+		}
+		finally
+		{
+			copy.dispose();
+		}
+	}
+
+	private Dimension drawNotification(Graphics2D graphics, RuneLootNotification n, AnimPhase renderPhase)
 	{
 		Font originalFont = graphics.getFont();
 		Font boldFont = originalFont.deriveFont(Font.BOLD);
@@ -185,7 +206,21 @@ class RuneLootOverlay extends Overlay
 		int contentH = Math.max(SLOT_SIZE, textH) + PADDING * 2;
 		int fullH = titleBarH + contentH;
 
-		long elapsed = Duration.between(phaseStart, Instant.now()).toMillis();
+		Dimension preferred = getPreferredSize();
+		if (preferred != null)
+		{
+			// Resize the panel, not the pixel font or item sprite. Keep the full price readable.
+			int minimumTextWidth = fm.stringWidth(valueText != null ? valueText : "...");
+			int minimumWidth = PADDING * 3 + SLOT_SIZE + minimumTextWidth;
+			fullW = Math.max(Math.max(getMinimumSize(), minimumWidth), preferred.width);
+			fullH = Math.max(fullH, preferred.height);
+			contentH = fullH - titleBarH;
+		}
+		Dimension size = new Dimension(fullW, fullH);
+		title = fitText(title, boldFm, fullW - PADDING * 2);
+		name = fitText(name, fm, fullW - PADDING * 3 - SLOT_SIZE);
+
+		long elapsed = renderPhase == AnimPhase.SHOWING ? 0 : Duration.between(phaseStart, Instant.now()).toMillis();
 		double t = Math.min(1.0, elapsed / (double) ANIM_MS);
 		double easeOut = 1.0 - Math.pow(1.0 - t, 3);
 		double easeIn  = Math.pow(t, 3);
@@ -193,13 +228,14 @@ class RuneLootOverlay extends Overlay
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-		switch (phase)
+		switch (renderPhase)
 		{
 			case ENTER_V:
 			{
 				int barH = Math.max(1, (int)(fullH * easeOut));
 				graphics.setColor(config.borderColor());
-				graphics.fillRect((fullW - PINCH_W) / 2, 0, PINCH_W, barH);
+				int barY = config.animationDirection() == RuneLootConfig.AnimationDirection.BOTTOM ? fullH - barH : 0;
+				graphics.fillRect((fullW - PINCH_W) / 2, barY, PINCH_W, barH);
 				break;
 			}
 			case ENTER_H:
@@ -232,12 +268,26 @@ class RuneLootOverlay extends Overlay
 			{
 				int barH = Math.max(1, fullH - (int)(fullH * easeIn));
 				graphics.setColor(config.borderColor());
-				graphics.fillRect((fullW - PINCH_W) / 2, 0, PINCH_W, barH);
+				int barY = config.animationDirection() == RuneLootConfig.AnimationDirection.BOTTOM ? fullH - barH : 0;
+				graphics.fillRect((fullW - PINCH_W) / 2, barY, PINCH_W, barH);
 				break;
 			}
 		}
 
-		return new Dimension(fullW, fullH);
+		return size;
+	}
+
+	private static String fitText(String text, FontMetrics metrics, int width)
+	{
+		if (metrics.stringWidth(text) <= width) return text;
+		String suffix = "...";
+		if (metrics.stringWidth(suffix) > width) return "";
+		int end = text.length();
+		while (end > 0 && metrics.stringWidth(text.substring(0, end) + suffix) > width)
+		{
+			end = text.offsetByCodePoints(end, -1);
+		}
+		return text.substring(0, end) + suffix;
 	}
 
 	private void drawContent(
@@ -261,7 +311,19 @@ class RuneLootOverlay extends Overlay
 
 		g.setFont(boldFont);
 		g.setColor(n.isGeTradeable() ? config.tradeableTitleColor() : config.untradeableTitleColor());
-		int titleX = (fullW - boldFm.stringWidth(title)) / 2;
+		int titleWidth = boldFm.stringWidth(title);
+		int titleX;
+		switch (config.titleAlignment())
+		{
+			case LEFT:
+				titleX = PADDING;
+				break;
+			case RIGHT:
+				titleX = fullW - titleWidth - PADDING;
+				break;
+			default:
+				titleX = (fullW - titleWidth) / 2;
+		}
 		int titleY = (titleBarH - boldFm.getHeight()) / 2 + boldFm.getAscent();
 		g.drawString(title, titleX, titleY);
 		g.setFont(originalFont);

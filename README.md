@@ -1,6 +1,6 @@
 # Rune Loot
 
-Rune Loot brings Collection Log-style notifications to valuable drops. Set a GP threshold and an animated popup shows up at the top of your screen with the item icon, name, and value whenever something worth picking up drops.
+Rune Loot brings Collection Log-style notifications to valuable drops. Set a GP threshold and an animated popup shows the item icon, name, and value whenever something worth picking up drops. Move and resize the popup to suit your layout, choose its animation direction, and align the title to the left, middle, or right.
 
 <p align="center">
   <img src="docs/examples/2.jpg" width="520" alt="Popup example - Dragon chainbody">
@@ -11,7 +11,19 @@ Rune Loot brings Collection Log-style notifications to valuable drops. Set a GP 
 
 Install via the RuneLite Plugin Hub. Search for **Rune Loot**, click Install, then enable it with the toggle in the plugin list.
 
-Rune Loot requires the **Loot Tracker** plugin to be enabled. It will be enabled automatically when you turn on Rune Loot.
+Enable RuneLite's **Loot Tracker** plugin to receive actual drop notifications. Rune Loot does not enable it automatically.
+
+## Moving and resizing
+
+Enable **Display → Preview Layout** to show a persistent, silent preview while no drop notification is active. While the popup is visible:
+
+- Hold **Alt** and drag the center to move it.
+- Hold **Alt** and drag an edge or corner to resize it.
+- **Alt-right-click** the popup to reset its position and size.
+
+These controls use RuneLite's overlay drag hotkey, which is Alt by default. RuneLite saves the position and size. Turn off **Preview Layout** when you have finished adjusting the popup.
+
+Text and item icons stay at their native size when resizing. Long item names and titles end in `...` when space is limited. The popup keeps enough room for the full price and content instead of shrinking them into blurry text.
 
 ## Settings
 
@@ -55,6 +67,7 @@ The title shown at the top of the popup.
 |---|---|
 | Tradeable Drop Title | Valuable Drop! |
 | Untradeable Drop Title | Untradeable Drop! |
+| Title Alignment | Middle (Left, Middle, or Right) |
 
 <br clear="right">
 
@@ -87,6 +100,8 @@ The title shown at the top of the popup.
 | Screenshot on Popup | On | Saves a screenshot when the popup appears, to `.runelite/rune-loot/screenshots/` |
 | Show 'gp' Suffix | On | Append "gp" after the value |
 | Abbreviate Value | On | Show `222.3K` instead of `222,300` |
+| Animation Direction | Top | Expand down from the top or up from the bottom of the popup, then collapse back to that edge |
+| Preview Layout | Off | Show a persistent preview while idle for moving, resizing, and checking appearance; does not play sounds or save screenshots |
 
 <br clear="right">
 

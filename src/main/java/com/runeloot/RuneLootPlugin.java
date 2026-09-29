@@ -14,16 +14,12 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.loottracker.LootReceived;
-import net.runelite.client.plugins.loottracker.LootTrackerPlugin;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.http.api.item.ItemPrice;
-import net.runelite.http.api.loottracker.LootRecordType;
 
 @Slf4j
-@PluginDependency(LootTrackerPlugin.class)
 @PluginDescriptor(
 	name = "Rune Loot",
 	description = "Shows an animated popup for drops at or above a configurable GP value threshold",
@@ -119,7 +115,7 @@ public class RuneLootPlugin extends Plugin
 		}
 
 		var comp = itemManager.getItemComposition(id);
-		int gePrice = itemManager.getItemPrice(id);
+		long gePrice = itemManager.getItemPrice(id);
 		boolean geTradeable = comp.isGeTradeable() || gePrice > 0;
 		long value = gePrice > 0 ? gePrice : comp.getHaPrice();
 		queueNotification(comp.getName(), value, itemManager.getImage(id, 1, comp.isStackable()), geTradeable);
@@ -133,7 +129,7 @@ public class RuneLootPlugin extends Plugin
 
 			if (isExcluded(comp.getName())) continue;
 
-			int gePrice = itemManager.getItemPrice(item.getId());
+			long gePrice = itemManager.getItemPrice(item.getId());
 
 			boolean geTradeable = comp.isGeTradeable() || gePrice > 0;
 

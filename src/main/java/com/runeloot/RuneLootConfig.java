@@ -11,6 +11,19 @@ import net.runelite.client.config.Range;
 @ConfigGroup("rune-loot")
 public interface RuneLootConfig extends Config
 {
+	enum AnimationDirection
+	{
+		TOP,
+		BOTTOM
+	}
+
+	enum TitleAlignment
+	{
+		LEFT,
+		MIDDLE,
+		RIGHT
+	}
+
 	@ConfigSection(name = "Sources", description = "Which loot sources trigger the popup", position = 0)
 	String sourcesSection = "sources";
 
@@ -150,6 +163,18 @@ public interface RuneLootConfig extends Config
 	default String untradeableTitle()
 	{
 		return "Untradeable Drop!";
+	}
+
+	@ConfigItem(
+		keyName = "titleAlignment",
+		name = "Title Alignment",
+		description = "Align the title text to the left, middle, or right of the popup",
+		section = "text",
+		position = 2
+	)
+	default TitleAlignment titleAlignment()
+	{
+		return TitleAlignment.MIDDLE;
 	}
 
 	@ConfigItem(
@@ -322,6 +347,30 @@ public interface RuneLootConfig extends Config
 	default boolean abbreviateValue()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "animationDirection",
+		name = "Animation Direction",
+		description = "Expand from the top or bottom of the popup, and collapse back to that edge",
+		section = "display",
+		position = 6
+	)
+	default AnimationDirection animationDirection()
+	{
+		return AnimationDirection.TOP;
+	}
+
+	@ConfigItem(
+		keyName = "previewLayout",
+		name = "Preview Layout",
+		description = "Show a silent preview while idle. Hold Alt and drag the center to move, or an edge to resize. Alt-right-click resets the layout.",
+		section = "display",
+		position = 7
+	)
+	default boolean previewLayout()
+	{
+		return false;
 	}
 
 	@ConfigItem(
