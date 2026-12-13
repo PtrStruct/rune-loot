@@ -2,15 +2,22 @@ package com.runeloot;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.NpcLootReceived;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.plugins.Plugin;
@@ -27,6 +34,13 @@ import net.runelite.http.api.item.ItemPrice;
 )
 public class RuneLootPlugin extends Plugin
 {
+	/**
+	 * How long a drop seen through one loot event waits for its duplicate from the other.
+	 * NPC loot normally arrives through both within a tick of each other.
+	 */
+	private static final int LOOT_MATCH_WINDOW_TICKS = 10;
+
+	@Inject private Client client;
 	@Inject private RuneLootConfig config;
 	@Inject private RuneLootOverlay overlay;
 	@Inject private OverlayManager overlayManager;
@@ -34,6 +48,9 @@ public class RuneLootPlugin extends Plugin
 	@Inject private ClientThread clientThread;
 	@Inject private RuneLootSoundPlayer soundPlayer;
 	@Inject private ConfigManager configManager;
+
+	/** Drops recently shown from one loot event, so the same drop from the other event is skipped. */
+	private final Deque<SeenLoot> recentLoot = new ArrayDeque<>();
 
 	@Override
 	protected void startUp()
@@ -47,12 +64,28 @@ public class RuneLootPlugin extends Plugin
 	{
 		overlayManager.remove(overlay);
 		overlay.clearQueue();
+		recentLoot.clear();
 		log.debug("Rune Loot stopped");
+	}
+
+	/**
+	 * NPC loot detected from the drops appearing on the ground. For most NPCs this fires a game tick
+	 * before the loot tracker's {@link LootReceived}, and it is the event Dink takes its loot screenshot
+	 * on, so the popup must be queued here to be in that screenshot.
+	 */
+	@Subscribe
+	public void onNpcLootReceived(NpcLootReceived event)
+	{
+		if (isDuplicate(event.getItems(), true)) return;
+		if (!config.showNpcDrops()) return;
+		checkItems(event.getItems());
 	}
 
 	@Subscribe
 	public void onLootReceived(LootReceived event)
 	{
+		if (isDuplicate(event.getItems(), false)) return;
+
 		switch (event.getType())
 		{
 			case NPC:
@@ -119,6 +152,59 @@ public class RuneLootPlugin extends Plugin
 		boolean geTradeable = comp.isGeTradeable() || gePrice > 0;
 		long value = gePrice > 0 ? gePrice : comp.getHaPrice();
 		queueNotification(comp.getName(), value, itemManager.getImage(id, 1, comp.isStackable()), geTradeable);
+	}
+
+	/**
+	 * NPC drops arrive through both {@link NpcLootReceived} and {@link LootReceived}, in either order.
+	 * Returns true if the other event already reported this exact drop; otherwise remembers it.
+	 */
+	private boolean isDuplicate(Collection<ItemStack> items, boolean fromGroundItems)
+	{
+		int tick = client.getTickCount();
+		String key = lootKey(items);
+
+		Iterator<SeenLoot> it = recentLoot.iterator();
+		while (it.hasNext())
+		{
+			SeenLoot seen = it.next();
+			if (tick - seen.tick > LOOT_MATCH_WINDOW_TICKS)
+			{
+				it.remove();
+			}
+			else if (seen.fromGroundItems != fromGroundItems && seen.key.equals(key))
+			{
+				it.remove();
+				return true;
+			}
+		}
+
+		recentLoot.add(new SeenLoot(key, fromGroundItems, tick));
+		return false;
+	}
+
+	/** Item IDs and total quantities, independent of order and stack splitting. */
+	private static String lootKey(Collection<ItemStack> items)
+	{
+		Map<Integer, Long> totals = new TreeMap<>();
+		for (ItemStack item : items)
+		{
+			totals.merge(item.getId(), (long) item.getQuantity(), Long::sum);
+		}
+		return totals.toString();
+	}
+
+	private static final class SeenLoot
+	{
+		private final String key;
+		private final boolean fromGroundItems;
+		private final int tick;
+
+		private SeenLoot(String key, boolean fromGroundItems, int tick)
+		{
+			this.key = key;
+			this.fromGroundItems = fromGroundItems;
+			this.tick = tick;
+		}
 	}
 
 	private void checkItems(Collection<ItemStack> items)

@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Paint;
 import java.awt.RadialGradientPaint;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.image.BufferedImage;
@@ -106,7 +107,7 @@ class RuneLootOverlay extends Overlay
 		{
 			current = queue.poll();
 			if (current == null) return renderIdle(graphics);
-			startPhase(AnimPhase.ENTER_V);
+			startPhase(openingPhase());
 		}
 
 		long elapsed = Duration.between(phaseStart, Instant.now()).toMillis();
@@ -121,7 +122,7 @@ class RuneLootOverlay extends Overlay
 				{
 					current = queue.poll();
 					if (current == null) return renderIdle(graphics);
-					startPhase(AnimPhase.ENTER_V);
+					startPhase(openingPhase());
 				}
 				break;
 		}
@@ -132,6 +133,11 @@ class RuneLootOverlay extends Overlay
 	private Dimension renderIdle(Graphics2D graphics)
 	{
 		return config.previewLayout() ? renderNotification(graphics, preview, AnimPhase.SHOWING) : null;
+	}
+
+	private AnimPhase openingPhase()
+	{
+		return config.instantPopup() ? AnimPhase.SHOWING : AnimPhase.ENTER_V;
 	}
 
 	private void startPhase(AnimPhase next)
@@ -217,6 +223,7 @@ class RuneLootOverlay extends Overlay
 			contentH = fullH - titleBarH;
 		}
 		Dimension size = new Dimension(fullW, fullH);
+		alignWithNextFrame(graphics, size);
 		title = fitText(title, boldFm, fullW - PADDING * 2);
 		name = fitText(name, fm, fullW - PADDING * 3 - SLOT_SIZE);
 
@@ -275,6 +282,49 @@ class RuneLootOverlay extends Overlay
 		}
 
 		return size;
+	}
+
+	/**
+	 * RuneLite places a snapped overlay using the size it returned on the previous frame. When a popup
+	 * first appears (previous size 0x0) or a differently sized one follows, that frame would be drawn
+	 * off-center. Shift it by the size difference so it is drawn where the next frame will put it.
+	 */
+	private void alignWithNextFrame(Graphics2D graphics, Dimension size)
+	{
+		if (getPreferredLocation() != null)
+		{
+			return; // freely placed overlays are positioned by their top-left corner only
+		}
+
+		Rectangle previous = getBounds();
+		OverlayPosition position = getPreferredPosition() != null ? getPreferredPosition() : getPosition();
+		int dx = 0;
+		int dy = 0;
+		switch (position)
+		{
+			case TOP_CENTER:
+				dx = previous.width / 2 - size.width / 2;
+				break;
+			case TOP_RIGHT:
+			case CANVAS_TOP_RIGHT:
+				dx = previous.width - size.width;
+				break;
+			case BOTTOM_LEFT:
+				dy = previous.height - size.height;
+				break;
+			case BOTTOM_RIGHT:
+			case ABOVE_CHATBOX_RIGHT:
+				dx = previous.width - size.width;
+				dy = previous.height - size.height;
+				break;
+			default:
+				break;
+		}
+
+		if (dx != 0 || dy != 0)
+		{
+			graphics.translate(dx, dy);
+		}
 	}
 
 	private static String fitText(String text, FontMetrics metrics, int width)

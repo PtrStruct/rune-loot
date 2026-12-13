@@ -101,6 +101,7 @@ The title shown at the top of the popup.
 | Show 'gp' Suffix | On | Append "gp" after the value |
 | Abbreviate Value | On | Show `222.3K` instead of `222,300` |
 | Animation Direction | Top | Expand down from the top or up from the bottom of the popup, then collapse back to that edge |
+| Instant Popup | Off | Show the popup fully drawn right away instead of animating it open, so screenshot plugins such as Dink capture the whole popup. The closing animation still plays |
 | Preview Layout | Off | Show a persistent preview while idle for moving, resizing, and checking appearance; does not play sounds or save screenshots |
 
 <br clear="right">

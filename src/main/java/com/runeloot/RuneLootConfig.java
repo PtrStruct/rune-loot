@@ -362,11 +362,24 @@ public interface RuneLootConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "instantPopup",
+		name = "Instant Popup",
+		description = "Show the popup fully drawn right away, skipping the opening animation (the closing animation still plays).<br/>"
+			+ "Lets screenshot plugins such as Dink capture the complete popup.",
+		section = "display",
+		position = 7
+	)
+	default boolean instantPopup()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "previewLayout",
 		name = "Preview Layout",
 		description = "Show a silent preview while idle. Hold Alt and drag the center to move, or an edge to resize. Alt-right-click resets the layout.",
 		section = "display",
-		position = 7
+		position = 8
 	)
 	default boolean previewLayout()
 	{
